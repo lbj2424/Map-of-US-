@@ -1,210 +1,109 @@
-<!DOCTYPE html>
-<html>
-<head>
-    <meta charset="utf-8">
-    <title>The Map of Us</title>
-    <meta name="viewport" content="width=device-width, initial-scale=1">
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The Map of Us</title>
     
     <link href="https://api.mapbox.com/mapbox-gl-js/v2.15.0/mapbox-gl.css" rel="stylesheet">
     <link rel="stylesheet" href="https://api.mapbox.com/mapbox-gl-js/plugins/mapbox-gl-geocoder/v5.0.0/mapbox-gl-geocoder.css" type="text/css">
-
-   <style>
-        body { margin: 0; padding: 0; font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif; background: #f9f9f9; }
-        
-        /* View Containers */
-        #map-view { position: absolute; top: 0; bottom: 0; width: 100%; }
-        #list-view { 
-            display: none; padding: 80px 20px 20px 20px; 
-            max-width: 800px; margin: 0 auto; background: #f9f9f9; min-height: 100vh;
-        }
-
-        /* Toggle Button */
-        #view-toggle-btn {
-            position: fixed; top: 20px; right: 20px;
-            background: white; padding: 12px 24px;
-            border-radius: 30px; cursor: pointer;
-            box-shadow: 0 4px 15px rgba(0,0,0,0.2);
-            font-weight: bold; z-index: 100; font-size: 16px;
-            border: 2px solid #333; transition: all 0.2s;
-        }
-        #view-toggle-btn:hover { background: #333; color: white; }
-
-        /* Add Button */
-        #add-mode-btn {
-            position: fixed; bottom: 40px; right: 30px;
-            background: #ff4757; color: white; padding: 15px 35px;
-            border-radius: 50px; cursor: pointer; font-weight: bold; font-size: 18px;
-            box-shadow: 0 4px 15px rgba(0,0,0,0.4); z-index: 100;
-            transition: all 0.2s ease;
-            white-space: nowrap;
-        }
-        #add-mode-btn:hover { transform: scale(1.05); background: #ff6b81; }
-
-        /* --- SEARCH BAR TWEAKS --- */
-        .mapboxgl-ctrl-geocoder {
-            min-width: 400px !important;
-            box-shadow: 0 4px 15px rgba(0,0,0,0.1) !important;
-            border-radius: 20px !important;
-            font-size: 16px !important;
-        }
-
-        /* --- SHARED POPUP STYLING --- */
-        .mapboxgl-popup { z-index: 5000; }
-        .mapboxgl-popup-tip { display: none !important; } /* Hide the arrow universally */
-        
-        .mapboxgl-popup-content { 
-            padding: 0; /* Let internal padding handle it */
-            border-radius: 20px; 
-            box-shadow: 0 25px 80px rgba(0,0,0,0.6);
-            display: flex; flex-direction: column;
-            overflow: hidden; /* Clean corners */
-        }
-        
-        /* THE BIG "X" CLOSE BUTTON */
-        .mapboxgl-popup-close-button {
-            font-size: 30px; /* Big Icon */
-            color: #333;
-            background: rgba(255,255,255,0.9); /* White circle background */
-            border-radius: 50%;
-            width: 45px; height: 45px;
-            display: flex; align-items: center; justify-content: center;
-            top: 15px; right: 15px; /* Spacing from corner */
-            z-index: 999;
-            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
-        }
-        .mapboxgl-popup-close-button:hover { background: white; color: red; }
-
-        /* Pins */
-        .custom-marker {
-            width: 55px; height: 55px; border-radius: 50%;
-            border: 3px solid white; box-shadow: 0 6px 15px rgba(0,0,0,0.4);
-            background-size: cover; background-position: center;
-            cursor: pointer; transition: transform 0.2s;
-        }
-        .custom-marker:hover { transform: scale(1.1); z-index: 99; }
-
-        /* --- DESKTOP IMAX MODE (Big Screens) --- */
-        @media only screen and (min-width: 601px) {
-            .mapboxgl-popup { 
-                max-width: none !important; 
-                width: 90% !important; 
-                left: 5% !important; 
-                top: 5% !important; 
-                transform: none !important; 
-                position: fixed !important; 
-            }
-            .mapboxgl-popup-content { 
-                padding: 40px; height: 85vh; max-height: 85vh; overflow-y: auto; 
-            }
-            .mapboxgl-popup-content h3 { font-size: 42px; margin-bottom: 10px; color: #2d3436; margin-top: 0; }
-            .popup-date { font-size: 18px; color: #888; font-weight: 500; margin-bottom: 25px; }
-            .popup-img-scroll { display: flex; gap: 20px; overflow-x: auto; margin: 0; padding-bottom: 20px; flex-shrink: 0; }
-            .popup-img-item { height: 450px; width: auto; border-radius: 12px; cursor: pointer; transition: transform 0.2s; box-shadow: 0 8px 20px rgba(0,0,0,0.15); }
-            .popup-img-item:hover { transform: scale(1.01); }
-            .popup-story { font-size: 24px; line-height: 1.6; color: #333; margin-top: 30px; max-width: 1200px; }
-        }
-
-        /* --- MOBILE IMAX MODE (Phones) --- */
-        @media only screen and (max-width: 600px) {
-            .mapboxgl-popup { 
-                max-width: none !important; 
-                width: 95% !important; /* Fill almost entire width */
-                left: 50% !important; /* Center X */
-                top: 50% !important; /* Center Y */
-                transform: translate(-50%, -50%) !important; /* Perfect Center */
-                position: fixed !important;
-            }
-            
-            .mapboxgl-popup-content { 
-                padding: 25px; 
-                max-height: 80vh; /* Fill most of vertical screen */
-                overflow-y: auto; 
-            }
-
-            /* Bigger Mobile Photos */
-            .popup-img-scroll { display: flex; gap: 10px; overflow-x: auto; margin-bottom: 15px; margin-top: 10px; }
-            .popup-img-item { 
-                height: 300px; /* Big photos on phone (was 120px) */
-                width: auto; border-radius: 8px; 
-            }
-
-            /* Bigger Mobile Text */
-            .mapboxgl-popup-content h3 { font-size: 28px; margin-top: 0; margin-bottom: 5px; }
-            .popup-date { font-size: 14px; display: block; margin-bottom: 15px; color: #888; }
-            .popup-story { font-size: 18px; line-height: 1.5; color: #333; }
-
-            /* Mobile UI Adjustments */
-            #add-mode-btn {
-                left: 50%; right: auto; transform: translateX(-50%);
-                bottom: 30px; width: max-content; font-size: 14px; padding: 12px 25px;
-            }
-            .mapboxgl-ctrl-top-left { width: 100%; top: 10px; }
-            .mapboxgl-ctrl-geocoder { width: 90% !important; min-width: unset !important; margin: 0 auto !important; }
-            #view-toggle-btn {
-                top: auto; bottom: 90px; right: 20px;
-                padding: 8px 15px; font-size: 12px; background: rgba(255,255,255,0.95);
-            }
-            .custom-marker { width: 50px; height: 50px; border-width: 2px; }
-        }
-
-        /* List View Card Styling */
-        .memory-card {
-            background: white; border-radius: 15px;
-            box-shadow: 0 4px 20px rgba(0,0,0,0.05);
-            margin-bottom: 30px; overflow: hidden; animation: fadeIn 0.5s ease;
-        }
-        .memory-header { padding: 20px; border-bottom: 1px solid #eee; }
-        .memory-date { color: #888; font-size: 12px; text-transform: uppercase; letter-spacing: 1px; }
-        .memory-title { margin: 5px 0 0 0; font-size: 24px; color: #333; }
-        .memory-img-container { width: 100%; overflow-x: auto; white-space: nowrap; padding-bottom: 5px; }
-        .memory-card-img { display: inline-block; height: 350px; width: auto; margin-right: 5px; object-fit: cover; }
-        .memory-body { padding: 25px; font-size: 18px; line-height: 1.6; color: #555; }
-        .memory-footer { padding: 15px 20px; border-top: 1px solid #f5f5f5; text-align: right; }
-
-        /* Modal & Helpers */
-        #memory-modal {
-            display: none; position: fixed; top: 50%; left: 50%;
-            transform: translate(-50%, -50%); width: 90%; max-width: 400px;
-            background: white; padding: 30px; border-radius: 15px;
-            box-shadow: 0 20px 50px rgba(0,0,0,0.5); z-index: 200;
-            max-height: 90vh; overflow-y: auto;
-        }
-        input, textarea { width: 100%; margin-bottom: 15px; padding: 12px; box-sizing: border-box; border: 1px solid #ddd; border-radius: 8px; font-family: inherit; font-size: 16px; }
-        button#save-btn { background: #2ed573; color: white; border: none; padding: 15px; width: 100%; cursor: pointer; border-radius: 8px; font-weight: bold; font-size: 16px; }
-        button#cancel-btn { background: transparent; color: #888; border: none; padding: 10px; width: 100%; cursor: pointer; margin-top: 5px; }
-        .action-btn { background: none; border: none; cursor: pointer; font-size: 14px; padding: 5px 10px; border-radius: 4px; }
-        .edit-btn { color: #3742fa; } .delete-btn { color: #ff4757; }
-        @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
-    </style>
-</head>
+<style>
+*{box-sizing:border-box}
+:root{--green:#174d42;--ink:#203c36;--paper:#fffcf6;--line:#d9ded7;--rose:#ac483b}
+body{margin:0;color:var(--ink);background:var(--paper);font:16px/1.45 system-ui,sans-serif}
+button,input,textarea{font:inherit;color:inherit}button{cursor:pointer;border:none;background:none;padding:10px 16px;border-radius:25px;font-size:14px;font-weight:600}
+button:hover{filter:brightness(.93);background:#e6eae2}button:disabled{opacity:.6;cursor:wait}
+button.primary,nav .chosen{color:white;background:var(--green)}
+:focus-visible{outline:3px solid #db8039;outline-offset:2px}
+h1,h2,p{margin:0}h1,h2,.name{font:normal 30px/1.16 Georgia,serif;letter-spacing:-.8px}
+header,.row,nav{display:flex;align-items:center;gap:10px}
+header{padding:14px 3%;justify-content:space-between;border-bottom:1px solid var(--line);height:80px}
+.brand svg{width:36px;height:40px}.brand em{color:var(--rose)}
+nav{border-radius:30px;padding:4px;background:#edeee6;gap:0}
+nav button{padding:9px 20px}
+#map-view,#list-view{height:calc(100vh - 80px);height:calc(100dvh - 80px)}
+#list-view{overflow:auto;padding:36px max(5vw,calc((100vw - 1200px)/2)) 80px}
+#list-view h2{font-size:clamp(32px,4vw,50px)}
+#timeline{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(280px,100%),1fr));gap:28px;margin:25px 0}
+.card{text-align:left;display:block;border-radius:0;padding:0;font-weight:400;align-self:start;overflow-wrap:anywhere}
+.card:hover{background:none}.card .photo{width:100%;aspect-ratio:1.42;border-radius:15px;overflow:hidden;display:grid;place-items:center;background:#e8e6d9;color:var(--rose);font-size:30px}
+.photo img{width:100%;height:100%;object-fit:cover;min-height:0;transition:transform .3s}
+.card:hover img{transform:scale(1.035)}
+.meta{display:block;font-size:13px;color:#6c6659;margin:14px 0 5px;font-weight:500}
+.name{display:block;font-size:25px}.excerpt{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;font-size:15px;margin-top:7px}
+#summary,#hint{position:absolute;z-index:3;left:50%;transform:translateX(-50%);bottom:38px;max-width:95%;box-shadow:0 4px 24px #18362e35;background:var(--paper);white-space:nowrap;border:1px solid #fff;padding:12px 20px}
+#hint{background:var(--green);color:white;font-size:14px;border-radius:28px}
+#hint button{color:white;text-decoration:underline;padding:2px 5px}#hint button:hover{background:none}
+.mapboxgl-ctrl-top-left .mapboxgl-ctrl{margin:20px 0 0 20px}
+.mapboxgl-ctrl-top-right .mapboxgl-ctrl{margin:20px 20px 0 0}
+.mapboxgl-ctrl-geocoder{border-radius:12px;min-width:0;width:min(350px,calc(100vw - 92px));font:16px system-ui}
+.mapboxgl-ctrl-geocoder input[type=text]{height:46px;font-size:16px}
+.mapboxgl-ctrl-geocoder .mapboxgl-ctrl-geocoder--icon-search{top:12px}
+.pin{padding:0;border-radius:50%;background:none;overflow:visible}
+.pin:hover,.pin:focus{z-index:4;background:none}
+.pin span{display:grid;place-items:center;width:58px;height:58px;border:3px solid white;background:var(--rose);color:white;border-radius:50%;box-shadow:0 3px 10px #18272560;font:23px Georgia;transition:scale .18s;overflow:hidden}
+.pin img{width:100%;height:100%;object-fit:cover}
+.pin:hover span,.pin:focus span{scale:1.14}
+#map-view.adding canvas{cursor:crosshair}
+dialog{background:var(--paper);color:var(--ink);padding:0;border:0;border-radius:21px;width:min(600px,94vw);max-height:92dvh;box-shadow:0 20px 70px #142c2955}
+dialog::backdrop{background:#132d2ac2}dialog[open]{display:block}
+.pad{padding:24px}.between{justify-content:space-between}.close{background:var(--paper);padding:0;width:38px;height:38px;font-size:24px;flex:none}
+#viewer .close{position:absolute;top:12px;right:12px;z-index:2}
+#gallery{position:relative;background:#15231f;display:grid;place-items:center;height:min(52dvh,500px);min-height:185px;color:white}
+#gallery img{cursor:zoom-in;position:absolute;width:100%;height:100%;object-fit:contain}
+#gallery button,#position{position:absolute;color:white;background:#182823bd}
+#gallery button{font-size:28px;width:42px;height:46px;padding:0}#previous{left:10px}#next{right:10px}
+#position{bottom:10px;font-size:13px;padding:5px 14px;border-radius:18px}
+#gallery #retry{width:auto;font-size:15px;padding:10px 24px;background:white;color:var(--ink)}
+#viewer .meta{margin-top:0}#storyText{white-space:pre-wrap;overflow-wrap:anywhere;margin:16px 0 24px}
+#memoryTitle{overflow-wrap:anywhere;padding-right:25px}.actions{border-top:1px solid var(--line);padding-top:14px;gap:3px}
+#remove{color:var(--rose);margin-left:auto}
+label{display:block;font-size:14px;font-weight:600;margin:15px 0}
+input,textarea{display:block;background:white;border:1px solid #cbd3cd;border-radius:9px;padding:10px;width:100%;margin-top:5px;font-weight:400;font-size:16px;min-width:0}
+#find{width:min(100%,320px);margin:0}#feedback{color:var(--rose);font-size:14px}
+#message{position:fixed;bottom:90px;z-index:9;left:50%;transform:translateX(-50%);background:var(--ink);color:white;padding:12px 18px;border-radius:16px;width:max-content;max-width:92vw}
+[hidden],#message:empty{display:none!important}
+@media(max-width:680px){
+header{height:112px;padding:10px min(3vw,14px);flex-wrap:wrap;gap:6px}
+h1{font-size:23px}.brand{gap:5px}.brand svg{width:26px;height:30px}#add{padding:9px 13px}
+nav{order:3;width:100%}nav button{flex:1;padding:7px}
+#map-view,#list-view{height:calc(100vh - 112px);height:calc(100dvh - 112px)}
+#list-view{padding-top:20px}.listHead{display:grid;gap:16px}#find{width:100%}
+.mapboxgl-ctrl-top-left .mapboxgl-ctrl{margin:12px 0 0 12px}
+.mapboxgl-ctrl-top-right .mapboxgl-ctrl{margin:12px 12px 0 0}
+.mapboxgl-ctrl-geocoder{width:calc(100vw - 70px);max-width:none}
+.pin span{width:48px;height:48px}.pad{padding:18px}.actions button{padding:10px}
+#summary,#hint{font-size:13px;bottom:48px;padding:10px 13px}
+}
+@media(max-width:355px){h1{font-size:19px}#add{font-size:13px;padding:8px}.brand svg{width:22px}}
+</style></head>
 <body>
-
-<div id="view-toggle-btn">📋 List View</div>
-<div id="add-mode-btn">+ Add Memory</div>
-
-<div id="map-view"></div>
-
-<div id="list-view">
-    <h1 style="text-align:center; margin-bottom:40px; color:#333;">Our Story ❤️</h1>
-    <div id="timeline-container"></div>
-</div>
-
-<div id="memory-modal">
-    <h3 id="modal-title">❤️ Add a Memory</h3>
-    <label style="font-size:12px; color:#666;">Title:</label>
-    <input type="text" id="title" placeholder="e.g. Empire State Building">
-    <label style="font-size:12px; color:#666;">Date:</label>
-    <input type="date" id="date-input">
-    <label style="font-size:12px; color:#666;">Story:</label>
-    <textarea id="story" rows="4" placeholder="Tell the story..."></textarea>
-    <div class="file-input-container" id="file-container">
-        <label style="font-size:12px; color:#666; display:block; margin-bottom:5px;">Select Photos:</label>
-        <input type="file" id="photo-input" multiple accept="image/*">
-    </div>
-    <button id="save-btn">Save Memory</button>
-    <button id="cancel-btn" onclick="closeModal()">Cancel</button>
-</div>
-
+<header>
+<div class="brand row"><svg viewBox="0 0 36 42" aria-hidden="true"><path fill="#174d42" d="M18 41S2 25 2 17a16 16 0 1 1 32 0c0 8-16 24-16 24Z"/><path fill="#ffefe1" d="M18 26 10 18c-5-6 3-12 8-6 5-6 13 0 8 6Z"/></svg><h1>The Map <em>of Us</em></h1></div>
+<nav aria-label="Views"><button id="mapTab" class="chosen" aria-pressed="true">Map</button><button id="listTab" aria-pressed="false">Timeline</button></nav>
+<button class="primary" id="add">＋ Add memory</button>
+</header>
+<main id="map-view" aria-label="Memory map"></main>
+<button id="summary">Loading memories…</button>
+<div id="hint" hidden>Tap the map to drop a pin · <button id="stop">Cancel</button></div>
+<main id="list-view" hidden>
+<div class="row between listHead"><h2>Our story</h2><input id="find" type="search" placeholder="Search memories or year" aria-label="Search memories or year"></div>
+<div id="timeline"></div></main>
+<dialog id="viewer" aria-labelledby="memoryTitle">
+<button class="close" aria-label="Close memory" id="dismiss">×</button>
+<div id="gallery"><span id="loading">Loading photo…</span><img id="full" alt="" hidden>
+<button id="previous" aria-label="Previous photo">‹</button><button id="next" aria-label="Next photo">›</button>
+<span id="position" aria-live="polite"></span><a id="original" target="_blank" rel="noopener noreferrer" style="position:absolute;top:12px;left:12px;color:white;background:#182823c9;padding:8px 13px;border-radius:22px;text-decoration:none;font-size:14px">Open photo</a><button id="retry" hidden>Retry photo</button></div>
+<div class="pad"><span class="meta" id="dateText"></span><h2 id="memoryTitle"></h2><p id="storyText"></p>
+<div class="row actions"><button id="locate" class="primary">Show on map</button><button id="edit">Edit</button><button id="remove">Delete</button></div>
+<p id="deleteError" role="alert"></p></div></dialog>
+<dialog id="editor" aria-labelledby="heading"><form class="pad" id="form">
+<div class="row between"><h2 id="heading">Add a memory</h2><button type="button" id="cancel" class="close" aria-label="Cancel">×</button></div>
+<label>Title<input id="title" required placeholder="Where were we?"></label>
+<label>Date<input type="date" required id="date"></label>
+<label>Story<textarea rows="4" id="story" placeholder="What do you remember?"></textarea></label>
+<label id="files">Photos<input type="file" id="photos" multiple accept="image/*"></label>
+<p id="feedback" role="status"></p><button class="primary" id="save">Save memory</button>
+</form></dialog><div id="message" role="status"></div>
 <script src="https://api.mapbox.com/mapbox-gl-js/v2.15.0/mapbox-gl.js"></script>
 <script src="https://api.mapbox.com/mapbox-gl-js/plugins/mapbox-gl-geocoder/v5.0.0/mapbox-gl-geocoder.min.js"></script>
 
@@ -249,225 +148,206 @@
     });
     map.addControl(geocoder, 'top-left');
 
-    // --- VARIABLES ---
-    let isAddingMode = false;
-    let isListView = false;
-    let editingId = null;
-    let tempLngLat = null;
-    let localMemories = {};
-
-    // --- DOM ELEMENTS ---
-    const modal = document.getElementById('memory-modal');
-    const addBtn = document.getElementById('add-mode-btn');
-    const toggleBtn = document.getElementById('view-toggle-btn');
-    const mapView = document.getElementById('map-view');
-    const listView = document.getElementById('list-view');
-    const timelineContainer = document.getElementById('timeline-container');
-
-    // 1. Toggle Map vs List
-    toggleBtn.addEventListener('click', () => {
-        isListView = !isListView;
-        if (isListView) {
-            mapView.style.display = 'none';
-            listView.style.display = 'block';
-            toggleBtn.innerText = "🗺️ Map View";
-            addBtn.style.display = 'none';
-        } else {
-            mapView.style.display = 'block';
-            listView.style.display = 'none';
-            toggleBtn.innerText = "📋 List View";
-            addBtn.style.display = 'block';
-            map.resize();
-        }
-    });
-
-    // 2. Add Mode
-    addBtn.addEventListener('click', () => {
-        isAddingMode = !isAddingMode;
-        if (isAddingMode) {
-            addBtn.innerText = "👇 Click the Map";
-            addBtn.style.background = "#ffa502";
-        } else {
-            resetUI();
-        }
-    });
-
-    map.on('click', (e) => {
-        if (!isAddingMode) return;
-        tempLngLat = e.lngLat;
-        openModal();
-    });
-
-    // 3. Save Logic
-    document.getElementById('save-btn').addEventListener('click', async () => {
-        const title = document.getElementById('title').value;
-        const story = document.getElementById('story').value;
-        const dateVal = document.getElementById('date-input').value;
-        const files = document.getElementById('photo-input').files;
-        const btn = document.getElementById('save-btn');
-
-        if (!title) return alert("Title required!");
-        btn.innerText = "Saving..."; btn.disabled = true;
-
-        const finalDate = dateVal ? new Date(dateVal).toISOString() : new Date().toISOString();
-
-        try {
-            if (editingId) {
-                await updateDoc(doc(db, "memories", editingId), {
-                    title, story, date: finalDate
-                });
-            } else {
-                let imageUrls = [];
-                for (let i = 0; i < files.length; i++) {
-                    const file = files[i];
-                    const refPtr = ref(storage, `memories/${Date.now()}-${file.name}`);
-                    await uploadBytes(refPtr, file);
-                    imageUrls.push(await getDownloadURL(refPtr));
-                }
-                await addDoc(collection(db, "memories"), {
-                    lat: tempLngLat.lat, lng: tempLngLat.lng,
-                    title, story, images: imageUrls, date: finalDate
-                });
-            }
-            closeModal();
-            loadMemories();
-            alert("Saved!");
-        } catch (e) {
-            console.error(e);
-            alert("Error: " + e.message);
-            btn.innerText = "Save"; btn.disabled = false;
-        }
-    });
-
-    // 4. Global Edit/Delete
-    window.deleteMemory = async (id) => {
-        if (confirm("Delete this memory?")) {
-            await deleteDoc(doc(db, "memories", id));
-            loadMemories();
-        }
-    };
-    window.editMemory = (id) => {
-        const data = localMemories[id];
-        if (!data) return;
-        editingId = id;
-        document.getElementById('title').value = data.title;
-        document.getElementById('story').value = data.story;
-        document.getElementById('date-input').value = data.date ? data.date.split('T')[0] : '';
-        document.getElementById('file-container').style.display = 'none';
-        openModal(true);
-    };
-
-    // 5. Load Data
-    async function loadMemories() {
-        document.querySelectorAll('.mapboxgl-marker').forEach(e => e.remove());
-        timelineContainer.innerHTML = '';
-
-        const q = query(collection(db, "memories"), orderBy("date", "desc"));
-        const querySnapshot = await getDocs(q);
-
-        querySnapshot.forEach((docSnap) => {
-            const data = docSnap.data();
-            const id = docSnap.id;
-            localMemories[id] = data;
-            
-            const dateObj = data.date ? new Date(data.date) : new Date();
-            const dateStr = dateObj.toLocaleDateString(undefined, { year: 'numeric', month: 'long', day: 'numeric' });
-
-            // --- A. Render Map Pin ---
-            let markerEl;
-            if (data.images && data.images.length > 0) {
-                const el = document.createElement('div');
-                el.className = 'custom-marker';
-                el.style.backgroundImage = `url(${data.images[0]})`;
-                markerEl = new mapboxgl.Marker(el);
-            } else {
-                markerEl = new mapboxgl.Marker({ color: "#ff4757" });
-            }
-            
-            // Build Popup Images HTML
-            let popupImagesHtml = '';
-            if (data.images && data.images.length > 0) {
-                popupImagesHtml += '<div class="popup-img-scroll">';
-                data.images.forEach(img => {
-                    popupImagesHtml += `<img src="${img}" class="popup-img-item" onclick="window.open('${img}')">`;
-                });
-                popupImagesHtml += '</div>';
-            }
-
-            const popupHTML = `
-                <h3>${data.title}</h3>
-                <div style="font-size:12px; color:#888; margin-bottom:5px;">${dateStr}</div>
-                ${popupImagesHtml}
-                <p>${data.story}</p>
-                <div style="text-align:right;">
-                    <button class="action-btn edit-btn" onclick="editMemory('${id}')">Edit</button>
-                    <button class="action-btn delete-btn" onclick="deleteMemory('${id}')">Delete</button>
-                </div>
-            `;
-            
-            markerEl.setLngLat([data.lng, data.lat])
-                .setPopup(new mapboxgl.Popup({ offset: 25 }).setHTML(popupHTML))
-                .addTo(map);
-
-            // --- B. Render List Card ---
-            let imagesListHtml = '';
-            if (data.images) {
-                data.images.forEach(img => {
-                    imagesListHtml += `<img src="${img}" class="memory-card-img" onclick="window.open('${img}')">`;
-                });
-            }
-
-            const card = document.createElement('div');
-            card.className = 'memory-card';
-            card.innerHTML = `
-                <div class="memory-header">
-                    <div class="memory-date">${dateStr}</div>
-                    <h2 class="memory-title">${data.title}</h2>
-                </div>
-                <div class="memory-img-container">
-                    ${imagesListHtml}
-                </div>
-                <div class="memory-body">
-                    ${data.story}
-                </div>
-                <div class="memory-footer">
-                    <button class="action-btn edit-btn" onclick="editMemory('${id}')">✏️ Edit</button>
-                    <button class="action-btn delete-btn" onclick="deleteMemory('${id}')">🗑️ Delete</button>
-                </div>
-            `;
-            timelineContainer.appendChild(card);
-        });
-    }
-
-    function openModal(isEdit = false) {
-        modal.style.display = 'block';
-        document.getElementById('modal-title').innerText = isEdit ? "✏️ Edit Memory" : "❤️ Add a Memory";
-        document.getElementById('save-btn').innerText = isEdit ? "Update" : "Save";
-        if (!isEdit) {
-             document.getElementById('file-container').style.display = 'block';
-             document.getElementById('date-input').valueAsDate = new Date();
-        }
-        isAddingMode = false;
-        addBtn.innerText = "+ Add Memory";
-        addBtn.style.background = "#ff4757";
-    }
-    window.closeModal = () => {
-        modal.style.display = 'none';
-        resetUI();
-    }
-    function resetUI() {
-        editingId = null;
-        document.getElementById('title').value = '';
-        document.getElementById('story').value = '';
-        document.getElementById('date-input').value = '';
-        document.getElementById('photo-input').value = '';
-        document.getElementById('save-btn').innerText = "Save";
-        document.getElementById('save-btn').disabled = false;
-        document.getElementById('file-container').style.display = 'block';
-    }
-
-    loadMemories();
-
-</script>
-</body>
-</html>
+const $=id=>document.getElementById(id);
+let memories=[],markers=[],current,point,editing,adding=false,slide=0,first=true,busy=false;
+const dateKey=m=>String(m.date||'').slice(0,10);
+const today=()=>{const d=new Date();return new Date(+d-d.getTimezoneOffset()*60000).toISOString().slice(0,10)};
+function displayDate(m){
+ const date=new Date(dateKey(m)+'T12:00:00');
+ return isNaN(+date)?'Undated':date.toLocaleDateString(undefined,{month:'long',day:'numeric',year:'numeric'});
+}
+function element(tag,cls,text){
+ const el=document.createElement(tag);el.className=cls;el.textContent=text||'';return el;
+}
+function notice(text){
+ $('message').textContent=text;clearTimeout(notice.timer);
+ notice.timer=setTimeout(()=>$('message').textContent='',4800);
+}
+function photo(img,url,done){
+ let attempt=0;
+ const key=Symbol();img.loadKey=key;
+ img.decoding='async';
+ function run(){
+  if(key!==img.loadKey||!img.isConnected)return;
+  img.onload=()=>{if(key===img.loadKey)done(true)};
+  img.onerror=()=>{
+   if(key!==img.loadKey)return;
+   if(attempt>=3)return done(false);
+   const delay=[500,1400,3200][attempt++];
+   img.removeAttribute('src');setTimeout(run,delay+Math.random()*250);
+  };
+  if(typeof url!=='string'||!url.startsWith('https://'))return done(false);
+  img.src=url;
+ }
+ run();
+}
+function cover(target,m){
+ const url=m.coverThumb||m.images[0];
+ if(!url)return;
+ const img=new Image();img.alt='';img.hidden=true;
+ target.append(img);
+ photo(img,url,ok=>{
+  if(ok){target.replaceChildren(img);img.hidden=false}
+  else if(m.coverThumb&&m.images[0])photo(img,m.images[0],loaded=>{
+   if(loaded){target.replaceChildren(img);img.hidden=false}
+  });
+ });
+}
+function setAdding(value){
+ adding=value;$('map-view').classList.toggle('adding',value);
+ $('hint').hidden=!value;$('summary').hidden=value||$('map-view').hidden;
+ $('add').textContent=value?'Cancel':'＋ Add memory';
+}
+function view(list){
+ $('list-view').hidden=!list;$('map-view').hidden=list;
+ for(const [id,active] of [['listTab',list],['mapTab',!list]]){
+  $(id).classList.toggle('chosen',active);$(id).setAttribute('aria-pressed',active);
+ }
+ setAdding(false);
+ if(list)timeline();else {map.resize();if(first&&memories.length){fit();first=false}}
+}
+$('mapTab').onclick=()=>view(false);$('listTab').onclick=()=>view(true);
+$('stop').onclick=()=>setAdding(false);
+$('add').onclick=()=>{if(adding)return setAdding(false);view(false);setAdding(true)};
+map.on('click',e=>{if(adding){point=e.lngLat;setAdding(false);openEditor(null)}});
+function fit(){
+ const bounds=new mapboxgl.LngLatBounds();
+ for(const m of memories)bounds.extend([m.lng,m.lat]);
+ const pad=Math.min(108,Math.round($('map-view').clientHeight*.27));
+ if(!bounds.isEmpty())map.fitBounds(bounds,{padding:{top:pad,bottom:pad,left:54,right:54},maxZoom:13,duration:0});
+}
+function render(){
+ markers.forEach(m=>m.remove());markers=[];
+ for(const m of memories){
+  const pin=element('button','pin');pin.title=m.title;pin.setAttribute('aria-label',m.title);
+  const badge=element('span','','♥');pin.append(badge);
+  pin.onclick=e=>{e.stopPropagation();if(adding){point={lng:m.lng,lat:m.lat};setAdding(false);openEditor(null)}else show(m)};
+  markers.push(new mapboxgl.Marker({element:pin}).setLngLat([m.lng,m.lat]).addTo(map));
+  cover(badge,m);
+ }
+ const count=memories.reduce((n,m)=>n+m.images.length,0);
+ $('summary').textContent=memories.length?memories.length+' memories  ·  '+count+' photos  ·  Fit map':'Add your first memory';
+ $('summary').onclick=memories.length?fit:()=>$('add').click();
+ if(first&&memories.length&&!$('map-view').hidden){fit();first=false}
+ if(!$('list-view').hidden)timeline();
+}
+async function load(){
+ try{
+  const result=await getDocs(query(collection(db,'memories'),orderBy('date','desc')));
+  memories=result.docs.map(d=>{
+   const m=d.data();return {...m,id:d.id,images:Array.isArray(m.images)?m.images:[]};
+  });
+  render();
+ }catch{
+  $('summary').textContent='Reload memories';$('summary').onclick=load;
+  notice('Could not load memories. Check your connection and retry.');
+ }
+}
+function timeline(){
+ const q=$('find').value.trim().toLowerCase();
+ const root=$('timeline');root.replaceChildren();
+ for(const m of memories){
+  if(![m.title,m.story,displayDate(m),dateKey(m)].join(' ').toLowerCase().includes(q))continue;
+  const card=element('button','card'),frame=element('span','photo','♥');
+  card.append(frame,element('span','meta',displayDate(m)+' · '+m.images.length+' photos'),element('span','name',m.title),element('span','excerpt',m.story));
+  card.onclick=()=>show(m);root.append(card);cover(frame,m);
+ }
+ if(!root.childElementCount)root.textContent=q?'No memories match your search.':'No memories yet.';
+}
+$('find').oninput=timeline;
+function show(m){
+ current=m;$('deleteError').textContent='';$('dateText').textContent=displayDate(m);
+ $('memoryTitle').textContent=m.title;$('storyText').textContent=m.story||'';
+ $('gallery').hidden=!m.images.length;$('viewer').showModal();$('viewer').scrollTop=0;
+ if(m.images.length)display(0);
+}
+function display(index){
+ const photos=current.images;
+ if(!photos.length)return;
+ slide=(index+photos.length)%photos.length;
+ $('position').textContent=(slide+1)+' / '+photos.length;
+ $('previous').hidden=$('next').hidden=photos.length<2;
+ $('original').href=photos[slide].startsWith('https://')?photos[slide]:'about:blank';
+ const img=$('full');img.hidden=true;img.alt=current.title+' · photo '+(slide+1);
+ $('loading').hidden=false;$('retry').hidden=true;
+ photo(img,photos[slide],ok=>{img.hidden=!ok;$('loading').hidden=true;$('retry').hidden=ok});
+}
+$('full').onclick=()=>$('original').click();
+$('previous').onclick=()=>display(slide-1);$('next').onclick=()=>display(slide+1);
+$('retry').onclick=()=>display(slide);$('dismiss').onclick=()=>$('viewer').close();
+$('viewer').onclose=()=>{const img=$('full');img.loadKey=null;img.removeAttribute('src')};
+$('viewer').onkeydown=e=>{if(e.key==='ArrowLeft')display(slide-1);if(e.key==='ArrowRight')display(slide+1)};
+let touch;
+$('gallery').ontouchstart=e=>touch=e.touches[0];
+$('gallery').ontouchend=e=>{
+ if(!touch)return;
+ const dx=e.changedTouches[0].clientX-touch.clientX,dy=e.changedTouches[0].clientY-touch.clientY;
+ if(Math.abs(dx)>50&&Math.abs(dx)>Math.abs(dy))display(slide+(dx<0?1:-1));
+ touch=null;
+};
+$('locate').onclick=()=>{
+ $('viewer').close();view(false);map.easeTo({center:[current.lng,current.lat],zoom:Math.max(13,map.getZoom())});
+};
+$('remove').onclick=async()=>{
+ const m=current;if(!confirm('Delete this memory from your map and timeline?'))return;
+ $('remove').disabled=true;
+ try{await deleteDoc(doc(db,'memories',m.id));$('viewer').close();await load()}
+ catch{$('deleteError').textContent='Could not delete this memory. Please retry.'}
+ finally{$('remove').disabled=false}
+};
+function openEditor(m){
+ editing=m;$('form').reset();$('feedback').textContent='';
+ $('heading').textContent=m?'Edit memory':'Add a memory';
+ $('files').hidden=!!m;$('title').value=m?.title||'';$('story').value=m?.story||'';
+ $('date').value=m?dateKey(m):today();$('editor').showModal();
+}
+$('edit').onclick=()=>{$('viewer').close();openEditor(current)};
+$('cancel').onclick=()=>$('editor').close();
+$('editor').oncancel=e=>{if(busy)e.preventDefault()};
+async function jpeg(bitmap,small){
+ const canvas=document.createElement('canvas');
+ const w=bitmap.width,h=bitmap.height,side=Math.min(w,h),scale=Math.min(1,2048/Math.max(w,h));
+ canvas.width=small?240:Math.max(1,Math.round(w*scale));
+ canvas.height=small?240:Math.max(1,Math.round(h*scale));
+ const ctx=canvas.getContext('2d');
+ ctx.fillStyle='white';ctx.fillRect(0,0,canvas.width,canvas.height);
+ ctx.imageSmoothingQuality='high';
+ if(small)ctx.drawImage(bitmap,(w-side)/2,(h-side)/2,side,side,0,0,240,240);
+ else ctx.drawImage(bitmap,0,0,canvas.width,canvas.height);
+ return new Promise((resolve,reject)=>canvas.toBlob(blob=>blob?resolve(blob):reject(Error('Image conversion failed')),'image/jpeg',small ? 0.8 : 0.86));
+}
+async function upload(blob,small){
+ const path='memories/'+(small?'thumbs/':'')+crypto.randomUUID()+'.jpg';
+ const object=ref(storage,path);
+ await uploadBytes(object,blob,{contentType:'image/jpeg',cacheControl:'private,max-age=2592000'});
+ return getDownloadURL(object);
+}
+$('form').onsubmit=async e=>{
+ e.preventDefault();if(busy)return;
+ const title=$('title').value.trim();
+ if(!title){$('feedback').textContent='Enter a title.';return}
+ const values={title,story:$('story').value,date:$('date').value+'T00:00:00.000Z'};
+ const files=[...$('photos').files];
+ busy=true;$('save').disabled=$('cancel').disabled=true;$('feedback').textContent='Saving…';
+ try{
+  if(editing)await updateDoc(doc(db,'memories',editing.id),values);
+  else{
+   const images=[];let coverThumb=null;
+   for(const [i,file] of files.entries()){
+    $('feedback').textContent='Preparing photo '+(i+1)+' of '+files.length+'…';
+    const bitmap=await createImageBitmap(file);
+    try{
+     const full=await jpeg(bitmap,false);
+     images.push(await upload(full,false));
+     if(!i)coverThumb=await upload(await jpeg(bitmap,true),true);
+    }finally{bitmap.close()}
+   }
+   await addDoc(collection(db,'memories'),{...values,lat:point.lat,lng:point.lng,images,coverThumb});
+  }
+  $('editor').close();notice('Memory saved');await load();
+ }catch(err){
+  $('feedback').textContent=err.name==='InvalidStateError'?'This photo could not be read. Try a JPEG or PNG.':'Could not save. Check your connection and try again.';
+ }finally{busy=false;$('save').disabled=$('cancel').disabled=false}
+};
+load();
+</script></body></html>
