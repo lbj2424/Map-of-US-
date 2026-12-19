@@ -75,6 +75,12 @@ nav{order:3;width:100%}nav button{flex:1;padding:7px}
 #summary,#hint{font-size:13px;bottom:48px;padding:10px 13px}
 }
 @media(max-width:355px){h1{font-size:19px}#add{font-size:13px;padding:8px}.brand svg{width:22px}}
+#hint{white-space:normal;width:max-content;max-width:calc(100% - 24px);text-align:center;padding:12px 18px;border-radius:18px}
+#pinHelp{display:block;max-width:300px;margin:0 auto 6px}
+#hint #choosePhoto,#hint #confirmPin{background:var(--paper);color:var(--green);text-decoration:none;padding:9px 15px}
+#locationPanel{font-size:14px;margin:14px 0;padding:12px;background:#edf1e9;border-radius:12px}
+#locationPanel button{padding:8px 8px 8px 0;text-decoration:underline}
+#locationPanel small{display:block;font-size:13px;color:#884031}
 </style></head>
 <body>
 <header>
@@ -84,7 +90,10 @@ nav{order:3;width:100%}nav button{flex:1;padding:7px}
 </header>
 <main id="map-view" aria-label="Memory map"></main>
 <button id="summary">Loading memories…</button>
-<div id="hint" hidden>Tap the map to drop a pin · <button id="stop">Cancel</button></div>
+<div id="hint" hidden><span id="pinHelp" role="status"></span>
+<button id="choosePhoto">Use photo location</button>
+<button id="confirmPin" hidden>Use this pin</button>
+<button id="stop">Cancel</button></div>
 <main id="list-view" hidden>
 <div class="row between listHead"><h2>Our story</h2><input id="find" type="search" placeholder="Search memories or year" aria-label="Search memories or year"></div>
 <div id="timeline"></div></main>
@@ -102,11 +111,18 @@ nav{order:3;width:100%}nav button{flex:1;padding:7px}
 <label>Date<input type="date" required id="date"></label>
 <label>Story<textarea rows="4" id="story" placeholder="What do you remember?"></textarea></label>
 <label id="files">Photos<input type="file" id="photos" multiple accept="image/*"></label>
+<div id="locationPanel">
+<p id="locationNote"></p>
+<button type="button" id="move">Adjust pin</button>
+<button type="button" id="readPhoto" hidden>Use photo location</button>
+<small>Anyone with the public map link can see this pin. Move it to a nearby landmark for more privacy.</small>
+</div>
 <p id="feedback" role="status"></p><button class="primary" id="save">Save memory</button>
 </form></dialog><div id="message" role="status"></div>
 <script src="https://api.mapbox.com/mapbox-gl-js/v2.15.0/mapbox-gl.js"></script>
 <script src="https://api.mapbox.com/mapbox-gl-js/plugins/mapbox-gl-geocoder/v5.0.0/mapbox-gl-geocoder.min.js"></script>
 
+<script src="https://cdn.jsdelivr.net/npm/exifr@7.1.3/dist/full.umd.js" integrity="sha384-KrOocIA+lZcNUz2MDavnT/FuX+CbTREJihUi0bp8QUSwhE2AkGTNpv2b7yMbBkx5" crossorigin="anonymous"></script>
 <script type="module">
     import { initializeApp } from "https://www.gstatic.com/firebasejs/9.23.0/firebase-app.js";
     import { getFirestore, collection, addDoc, getDocs, doc, deleteDoc, updateDoc, query, orderBy } from "https://www.gstatic.com/firebasejs/9.23.0/firebase-firestore.js";
@@ -194,6 +210,9 @@ function cover(target,m){
  });
 }
 function setAdding(value){
+ $('choosePhoto').hidden=false;$('confirmPin').hidden=true;
+ $('pinHelp').textContent='Tap the map or choose photos with GPS';
+ $('mapTab').disabled=$('listTab').disabled=value;
  adding=value;$('map-view').classList.toggle('adding',value);
  $('hint').hidden=!value;$('summary').hidden=value||$('map-view').hidden;
  $('add').textContent=value?'Cancel':'＋ Add memory';
@@ -207,9 +226,97 @@ function view(list){
  if(list)timeline();else {map.resize();if(first&&memories.length){fit();first=false}}
 }
 $('mapTab').onclick=()=>view(false);$('listTab').onclick=()=>view(true);
-$('stop').onclick=()=>setAdding(false);
-$('add').onclick=()=>{if(adding)return setAdding(false);view(false);setAdding(true)};
-map.on('click',e=>{if(adding){point=e.lngLat;setAdding(false);openEditor(null)}});
+let draftPin=null,scan=0,fromPhoto=false,previousPin=null;
+function clearPin(){
+ draftPin?.remove();draftPin=null;
+}
+function place(coords,source=false){
+ point={lng:((coords.lng+540)%360+360)%360-180,lat:coords.lat};
+ fromPhoto=source;
+ if(!draftPin){
+  draftPin=new mapboxgl.Marker({color:'#ad3e2c',draggable:true}).setLngLat(point).addTo(map);
+  draftPin.on('dragend',()=>place(draftPin.getLngLat()));
+ }else draftPin.setLngLat(point);
+ $('pinHelp').textContent=source?'Photo location · Drag or tap to adjust':'Drag or tap to adjust the pin';
+ $('confirmPin').hidden=false;
+}
+function showPinPicker(){
+ $('editor').close();setAdding(true);
+ $('choosePhoto').hidden=true;
+ $('pinHelp').textContent='Tap the map to place your memory';
+ if(point){place(point,fromPhoto);map.jumpTo({center:point,zoom:Math.max(14,map.getZoom())})}
+}
+function finishPoint(){
+ clearPin();setAdding(false);
+ $('locationNote').textContent=(fromPhoto?'Photo location':'Selected location')+' · '+point.lat.toFixed(4)+', '+point.lng.toFixed(4);
+ $('editor').showModal();
+}
+function tap(coords){
+ if(draftPin){place(coords);return}
+ point={lat:coords.lat,lng:coords.lng};fromPhoto=false;
+ finishPoint();
+}
+function stopAdding(){
+ ++scan;$('save').disabled=$('readPhoto').disabled=false;clearPin();setAdding(false);
+ if(previousPin){point=previousPin.point;fromPhoto=previousPin.fromPhoto;finishPoint()}
+ else{$('form').reset();$('feedback').textContent=''}
+}
+async function findLocation(){
+ const id=++scan,files=[...$('photos').files];
+ const inForm=$('editor').open;
+ if(!files.length)return;
+ const status=inForm?$('feedback'):$('pinHelp');
+ status.textContent='Reading photo locations…';
+ $('choosePhoto').hidden=true;
+ $('save').disabled=true;
+ $('readPhoto').disabled=true;
+ let found=null;
+ try{
+  for(const [i,file] of files.entries()){
+   if(!window.exifr)break;
+   if(id!==scan)return;
+   let gps;
+   try{gps=await window.exifr.gps(file)}catch{continue}
+   const lat=gps?.latitude,lng=gps?.longitude;
+   if(Number.isFinite(lat)&&Number.isFinite(lng)&&Math.abs(lat)<=90&&Math.abs(lng)<=180){
+    found={lat,lng,i};break;
+   }
+  }
+ }finally{
+  if(id===scan)$('save').disabled=$('readPhoto').disabled=false;
+ }
+ if(id!==scan)return;
+ if(found){
+  $('feedback').textContent='';
+  previousPin=inForm?{point,fromPhoto}:null;
+  point={lat:found.lat,lng:found.lng};fromPhoto=true;
+  showPinPicker();
+  $('pinHelp').textContent='Photo '+(found.i+1)+' location · Drag or tap to adjust';
+ }else{
+  status.textContent=window.exifr?'No GPS found. ':'Location reader unavailable. ';
+  status.textContent+=inForm?'Your selected pin is unchanged.':'Tap the map to place your pin.';
+  $('choosePhoto').hidden=inForm;
+ }
+}
+$('choosePhoto').onclick=()=>$('photos').click();
+$('photos').onchange=()=>{
+ $('readPhoto').hidden=!$('photos').files.length;
+ if(adding)findLocation();
+ else{
+  ++scan;$('save').disabled=$('readPhoto').disabled=false;
+  $('feedback').textContent='';
+  if(fromPhoto){fromPhoto=false;$('locationNote').textContent='Previous pin kept. Check the location before saving.'}
+ }
+};
+$('readPhoto').onclick=findLocation;
+$('move').onclick=()=>{previousPin={point,fromPhoto};++scan;$('save').disabled=$('readPhoto').disabled=false;$('feedback').textContent='';showPinPicker()};
+$('confirmPin').onclick=finishPoint;
+$('stop').onclick=stopAdding;
+$('add').onclick=()=>{
+ if(adding)return stopAdding();
+ view(false);previousPin=null;point=null;fromPhoto=false;openEditor(null,true);setAdding(true);
+};
+map.on('click',e=>{if(adding){++scan;$('save').disabled=$('readPhoto').disabled=false;tap(e.lngLat)}});
 function fit(){
  const bounds=new mapboxgl.LngLatBounds();
  for(const m of memories)bounds.extend([m.lng,m.lat]);
@@ -221,14 +328,14 @@ function render(){
  for(const m of memories){
   const pin=element('button','pin');pin.title=m.title;pin.setAttribute('aria-label',m.title);
   const badge=element('span','','♥');pin.append(badge);
-  pin.onclick=e=>{e.stopPropagation();if(adding){point={lng:m.lng,lat:m.lat};setAdding(false);openEditor(null)}else show(m)};
+  pin.onclick=e=>{e.stopPropagation();if(adding){++scan;$('save').disabled=$('readPhoto').disabled=false;tap(m)}else show(m)};
   markers.push(new mapboxgl.Marker({element:pin}).setLngLat([m.lng,m.lat]).addTo(map));
   cover(badge,m);
  }
  const count=memories.reduce((n,m)=>n+m.images.length,0);
  $('summary').textContent=memories.length?memories.length+' memories  ·  '+count+' photos  ·  Fit map':'Add your first memory';
  $('summary').onclick=memories.length?fit:()=>$('add').click();
- if(first&&memories.length&&!$('map-view').hidden){fit();first=false}
+ if(first&&memories.length&&!adding&&!$('map-view').hidden){fit();first=false}
  if(!$('list-view').hidden)timeline();
 }
 async function load(){
@@ -295,15 +402,17 @@ $('remove').onclick=async()=>{
  catch{$('deleteError').textContent='Could not delete this memory. Please retry.'}
  finally{$('remove').disabled=false}
 };
-function openEditor(m){
+function openEditor(m,prepare=false){
+ ++scan;$('locationPanel').hidden=!!m;$('readPhoto').hidden=true;
+ $('save').disabled=$('readPhoto').disabled=false;
  editing=m;$('form').reset();$('feedback').textContent='';
  $('heading').textContent=m?'Edit memory':'Add a memory';
  $('files').hidden=!!m;$('title').value=m?.title||'';$('story').value=m?.story||'';
- $('date').value=m?dateKey(m):today();$('editor').showModal();
+ $('date').value=m?dateKey(m):today();if(!prepare)$('editor').showModal();
 }
 $('edit').onclick=()=>{$('viewer').close();openEditor(current)};
-$('cancel').onclick=()=>$('editor').close();
-$('editor').oncancel=e=>{if(busy)e.preventDefault()};
+$('cancel').onclick=()=>{++scan;$('editor').close()};
+$('editor').oncancel=e=>{if(busy)e.preventDefault();else ++scan};
 async function jpeg(bitmap,small){
  const canvas=document.createElement('canvas');
  const w=bitmap.width,h=bitmap.height,side=Math.min(w,h),scale=Math.min(1,2048/Math.max(w,h));
@@ -323,12 +432,12 @@ async function upload(blob,small){
  return getDownloadURL(object);
 }
 $('form').onsubmit=async e=>{
- e.preventDefault();if(busy)return;
+ e.preventDefault();if(busy||$('save').disabled||(!editing&&!point))return;
  const title=$('title').value.trim();
  if(!title){$('feedback').textContent='Enter a title.';return}
  const values={title,story:$('story').value,date:$('date').value+'T00:00:00.000Z'};
  const files=[...$('photos').files];
- busy=true;$('save').disabled=$('cancel').disabled=true;$('feedback').textContent='Saving…';
+ busy=true;$('move').disabled=$('photos').disabled=$('readPhoto').disabled=true;$('save').disabled=$('cancel').disabled=true;$('feedback').textContent='Saving…';
  try{
   if(editing)await updateDoc(doc(db,'memories',editing.id),values);
   else{
@@ -347,7 +456,7 @@ $('form').onsubmit=async e=>{
   $('editor').close();notice('Memory saved');await load();
  }catch(err){
   $('feedback').textContent=err.name==='InvalidStateError'?'This photo could not be read. Try a JPEG or PNG.':'Could not save. Check your connection and try again.';
- }finally{busy=false;$('save').disabled=$('cancel').disabled=false}
+ }finally{busy=false;$('move').disabled=$('photos').disabled=$('readPhoto').disabled=false;$('save').disabled=$('cancel').disabled=false}
 };
 load();
 </script></body></html>
